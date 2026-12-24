@@ -1,0 +1,72 @@
+{% extends "consultancy/manage/base_manage.html" %}
+
+{% block title %}Dashboard — 5G Manage{% endblock %}
+
+{% block content %}
+<div class="manage-topbar">
+  <div>
+    <h1 style="font-size: 1.75rem;">Dashboard</h1>
+    <p class="help-text" style="margin: 0.25rem 0 0;">Overview of openings, applications, enquiries, and reviews awaiting moderation.</p>
+  </div>
+  <a class="btn btn-primary btn-sm" href="{% url 'manage_job_create' %}">+ Add Job</a>
+</div>
+
+<section class="stat-grid" aria-label="Key counts">
+  <article class="stat-card">
+    <div class="stat-label">Jobs (Open / Total)</div>
+    <div class="stat-value">{{ open_jobs_count }} / {{ total_jobs_count }}</div>
+  </article>
+  <article class="stat-card">
+    <div class="stat-label">Applications</div>
+    <div class="stat-value">{{ applications_count }}</div>
+  </article>
+  <article class="stat-card">
+    <div class="stat-label">Enquiries</div>
+    <div class="stat-value">{{ enquiries_count }}</div>
+  </article>
+  <article class="stat-card">
+    <div class="stat-label">Pending Reviews</div>
+    <div class="stat-value">{{ pending_reviews_count }}</div>
+  </article>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="manage-topbar" style="margin-bottom: 1rem;">
+      <h2 style="font-size: 1.15rem;">Recent Applications</h2>
+      <a href="{% url 'manage_applications' %}" class="btn btn-secondary btn-sm">View all</a>
+    </div>
+    {% if recent_applications %}
+      <div class="form-grid">
+        {% for app in recent_applications %}
+          <div style="border-bottom: 1px solid var(--border); padding-bottom: 0.65rem;">
+            <strong>{{ app.full_name }}</strong> &mdash; {{ app.job.title }}
+            <div class="help-text">{{ app.get_status_display }} &bull; {{ app.created_at|date:"M j, Y H:i" }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="help-text" style="margin: 0;">No job applications yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="manage-topbar" style="margin-bottom: 1rem;">
+      <h2 style="font-size: 1.15rem;">Recent Enquiries</h2>
+      <a href="{% url 'manage_enquiries' %}" class="btn btn-secondary btn-sm">View all</a>
+    </div>
+    {% if recent_enquiries %}
+      <div class="form-grid">
+        {% for item in recent_enquiries %}
+          <div style="border-bottom: 1px solid var(--border); padding-bottom: 0.65rem;">
+            <strong>{{ item.name }}</strong> ({{ item.get_enquiry_type_display }})
+            <div class="help-text">{{ item.get_status_display }} &bull; {{ item.created_at|date:"M j, Y H:i" }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="help-text" style="margin: 0;">No enquiries received yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

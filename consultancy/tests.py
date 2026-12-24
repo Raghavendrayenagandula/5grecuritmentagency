@@ -1,0 +1,427 @@
+import io
+import os
+import tempfile
+import time
+import zipfile
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.signals import request_finished
+from django.db import close_old_connections
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from PIL import Image
+
+from .models import Enquiry, Job, JobApplication, Review, SiteSetting, SuccessStory
+from .spam import FORM_SIGNER
+
+User = get_user_model()
+
+
+def make_valid_pdf(size_bytes: int = 256) -> SimpleUploadedFile:
+    content = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"
+    if len(content) < size_bytes:
+        content += b"A" * (size_bytes - len(content))
+    return SimpleUploadedFile("resume.pdf", content, content_type="application/pdf")
+
+
+def make_valid_docx(filename: str = "resume.docx") -> SimpleUploadedFile:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("[Content_Types].xml", "<Types></Types>")
+        zf.writestr("word/document.xml", "<w:document></w:document>")
+    return SimpleUploadedFile(
+        filename,
+        buf.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+
+
+def make_valid_image(fmt: str = "PNG", name: str = "photo.png") -> SimpleUploadedFile:
+    buf = io.BytesIO()
+    img = Image.new("RGB", (80, 80), color=(31, 85, 214))
+    img.save(buf, format=fmt)
+    mime = "image/png" if fmt == "PNG" else "image/jpeg"
+    return SimpleUploadedFile(name, buf.getvalue(), content_type=mime)
+
+
+def make_form_token(age_seconds: int = 5) -> str:
+    issued = int(time.time()) - age_seconds
+    return FORM_SIGNER.sign(f"{issued}:testnonce123")
+
+
+class ConsultancyBaseTestCase(TestCase):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.media_root = os.path.join(self.temp_dir.name, "media")
+        self.protected_root = os.path.join(self.temp_dir.name, "protected")
+        os.makedirs(self.media_root, exist_ok=True)
+        os.makedirs(self.protected_root, exist_ok=True)
+        self.settings_override = override_settings(
+            MEDIA_ROOT=self.media_root,
+            PROTECTED_MEDIA_ROOT=self.protected_root,
+            FORM_MIN_SUBMIT_SECONDS=0,
+        )
+        self.settings_override.enable()
+
+        self.client = Client()
+        self.staff_user = User.objects.create_user(
+            username="staffadmin",
+            email="staff@example.com",
+            password="StrongStaffPassword!123",
+            is_staff=True,
+        )
+        self.regular_user = User.objects.create_user(
+            username="normaluser",
+            email="user@example.com",
+            password="NormalUserPassword!123",
+            is_staff=False,
+        )
+
+    def tearDown(self):
+        self.settings_override.disable()
+        self.temp_dir.cleanup()
+        super().tearDown()
+
+
+class PublicWebsiteTests(ConsultancyBaseTestCase):
+    def test_home_empty_states_and_required_copy(self):
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+
+        self.assertIn("5G RECRUITMENT AGENCY", html)
+        self.assertIn("The right job. The right hire.", html)
+        self.assertIn("We connect job seekers with employers, from first resume review to joining day.", html)
+        self.assertIn("Find me a job", html)
+        self.assertIn("Hire staff", html)
+        self.assertIn("No security deposit", html)
+        for step in ["Register", "Match", "Interview", "Join"]:
+            self.assertIn(step, html)
+        for industry in [
+            "IT and software",
+            "BPO",
+            "Banking and finance",
+            "Healthcare and pharma",
+            "Manufacturing",
+            "Sales and marketing",
+        ]:
+            self.assertIn(industry, html)
+        # Empty states without fake data
+        self.assertIn("No open positions listed right now", html)
+        self.assertIn("Success stories coming soon", html)
+        self.assertIn("No published reviews yet", html)
+
+    def test_job_list_search_and_filters(self):
+        open_it = Job.objects.create(
+            title="Python Backend Developer",
+            category="IT and software",
+            location="Bengaluru",
+            employment_type="permanent",
+            description="Django and MySQL role.",
+            is_open=True,
+        )
+        open_bpo = Job.objects.create(
+            title="Customer Support Lead",
+            category="BPO",
+            location="Hyderabad",
+            employment_type="contract",
+            description="Voice operations team lead.",
+            is_open=True,
+        )
+        closed_job = Job.objects.create(
+            title="Closed Finance Analyst",
+            category="Banking and finance",
+            location="Mumbai",
+            description="Already filled.",
+            is_open=False,
+        )
+
+        response = self.client.get(reverse("job_list"))
+        self.assertContains(response, open_it.title)
+        self.assertContains(response, open_bpo.title)
+        self.assertNotContains(response, closed_job.title)
+
+        filtered = self.client.get(reverse("job_list"), {"q": "Django", "location": "Bengaluru", "category": "IT and software"})
+        self.assertContains(filtered, open_it.title)
+        self.assertNotContains(filtered, open_bpo.title)
+
+    def test_job_application_valid_and_closed_job_rejected(self):
+        open_job = Job.objects.create(
+            title="QA Engineer",
+            category="IT and software",
+            location="Pune",
+            description="Manual and automated testing.",
+            is_open=True,
+        )
+        response = self.client.post(
+            reverse("job_detail", args=[open_job.slug]),
+            data={
+                "full_name": "Asha Nair",
+                "email": "asha@example.com",
+                "phone": "+91 9876543210",
+                "cover_note": "5 years QA experience",
+                "resume": make_valid_docx(),
+                "form_token": make_form_token(),
+                "website": "",
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(JobApplication.objects.count(), 1)
+        app = JobApplication.objects.first()
+        self.assertEqual(app.resume_original_name, "resume.docx")
+        # Stored in protected root, not public media root
+        self.assertTrue(os.path.exists(os.path.join(self.protected_root, app.resume.name)))
+        self.assertFalse(os.path.exists(os.path.join(self.media_root, app.resume.name)))
+
+        open_job.is_open = False
+        open_job.save()
+        closed_resp = self.client.post(
+            reverse("job_detail", args=[open_job.slug]),
+            data={
+                "full_name": "Late Candidate",
+                "email": "late@example.com",
+                "phone": "+91 9876543211",
+                "resume": make_valid_pdf(),
+                "form_token": make_form_token(),
+                "website": "",
+            },
+            follow=True,
+        )
+        self.assertContains(closed_resp, "no longer accepting applications")
+        self.assertEqual(JobApplication.objects.count(), 1)
+
+
+class SecurityAndValidationTests(ConsultancyBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.job = Job.objects.create(
+            title="Support Specialist",
+            category="BPO",
+            location="Chennai",
+            description="Support customers.",
+            is_open=True,
+        )
+
+    def test_resume_extension_magic_bytes_and_size_validation(self):
+        # 1. Invalid extension
+        resp_ext = self.client.post(
+            reverse("job_detail", args=[self.job.slug]),
+            data={
+                "full_name": "Test User",
+                "email": "test@example.com",
+                "phone": "+91 9876543210",
+                "resume": SimpleUploadedFile("script.txt", b"hello", content_type="text/plain"),
+                "form_token": make_form_token(),
+            },
+        )
+        self.assertContains(resp_ext, "PDF, DOC, or DOCX")
+        self.assertEqual(JobApplication.objects.count(), 0)
+
+        # 2. Fake PDF without %PDF- header
+        resp_fake = self.client.post(
+            reverse("job_detail", args=[self.job.slug]),
+            data={
+                "full_name": "Test User",
+                "email": "test@example.com",
+                "phone": "+91 9876543210",
+                "resume": SimpleUploadedFile("fake.pdf", b"not really a pdf", content_type="application/pdf"),
+                "form_token": make_form_token(),
+            },
+        )
+        self.assertContains(resp_fake, "not a valid PDF")
+        self.assertEqual(JobApplication.objects.count(), 0)
+
+        # 3. Oversized > 2 MB PDF
+        oversized = make_valid_pdf(size_bytes=(2 * 1024 * 1024) + 100)
+        resp_size = self.client.post(
+            reverse("job_detail", args=[self.job.slug]),
+            data={
+                "full_name": "Test User",
+                "email": "test@example.com",
+                "phone": "+91 9876543210",
+                "resume": oversized,
+                "form_token": make_form_token(),
+            },
+        )
+        self.assertContains(resp_size, "must not exceed 2 MB")
+        self.assertEqual(JobApplication.objects.count(), 0)
+
+    def test_spam_honeypot_and_timing_protection(self):
+        # Honeypot filled -> rejected
+        resp_hp = self.client.post(
+            reverse("submit_enquiry"),
+            data={
+                "name": "Spam Bot",
+                "enquiry_type": "employer",
+                "phone": "+91 9876543210",
+                "email": "bot@example.com",
+                "details": "Buy cheap clicks",
+                "website": "http://spam.example",
+                "form_token": make_form_token(),
+            },
+        )
+        self.assertEqual(Enquiry.objects.count(), 0)
+        self.assertContains(resp_hp, "could not be processed")
+
+        # Instant submission when min timing is enforced -> rejected
+        with override_settings(FORM_MIN_SUBMIT_SECONDS=3):
+            resp_fast = self.client.post(
+                reverse("submit_enquiry"),
+                data={
+                    "name": "Fast Bot",
+                    "enquiry_type": "employer",
+                    "phone": "+91 9876543210",
+                    "email": "fast@example.com",
+                    "details": "Too fast",
+                    "website": "",
+                    "form_token": make_form_token(age_seconds=0),
+                },
+            )
+            self.assertEqual(Enquiry.objects.count(), 0)
+            self.assertContains(resp_fast, "review your details")
+
+    def test_review_moderation_and_email_privacy(self):
+        secret_email = "private-reviewer@example.com"
+        resp = self.client.post(
+            reverse("submit_review"),
+            data={
+                "name": "Rohan Verma",
+                "email": secret_email,
+                "rating": 5,
+                "comment": "Helpful interview prep and smooth onboarding.",
+                "website": "",
+                "form_token": make_form_token(),
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        review = Review.objects.get()
+        self.assertEqual(review.status, "pending")
+
+        # Pending review is NOT shown publicly
+        home_pending = self.client.get(reverse("home"))
+        self.assertNotContains(home_pending, "Helpful interview prep")
+        self.assertNotContains(home_pending, secret_email)
+
+        # Staff approves review
+        self.client.force_login(self.staff_user)
+        self.client.post(
+            reverse("manage_review_status", args=[review.pk]),
+            data={"status": "approved"},
+        )
+        self.client.logout()
+
+        # Approved review appears publicly, but email NEVER appears publicly
+        home_approved = self.client.get(reverse("home"))
+        self.assertContains(home_approved, "Rohan Verma")
+        self.assertContains(home_approved, "Helpful interview prep and smooth onboarding.")
+        self.assertNotContains(home_approved, secret_email)
+
+
+class ManagePanelTests(ConsultancyBaseTestCase):
+    def test_manage_requires_staff_user(self):
+        # Anonymous redirected to login
+        anon_resp = self.client.get(reverse("manage_dashboard"))
+        self.assertRedirects(anon_resp, f"{reverse('manage_login')}?next={reverse('manage_dashboard')}")
+
+        # Non-staff user gets 403 Forbidden
+        self.client.force_login(self.regular_user)
+        user_resp = self.client.get(reverse("manage_dashboard"))
+        self.assertEqual(user_resp.status_code, 403)
+
+    def test_staff_crud_and_protected_resume_download(self):
+        self.client.force_login(self.staff_user)
+
+        # Create job
+        self.client.post(
+            reverse("manage_job_create"),
+            data={
+                "title": "Plant Supervisor",
+                "category": "Manufacturing",
+                "location": "Ahmedabad",
+                "employment_type": "permanent",
+                "experience": "3-5 years",
+                "salary_range": "6-8 LPA",
+                "description": "Manage shift operations.",
+                "requirements": "Diploma or B.Tech",
+                "is_open": "on",
+            },
+        )
+        job = Job.objects.get(title="Plant Supervisor")
+
+        # Toggle open/close
+        self.client.post(reverse("manage_job_toggle", args=[job.pk]))
+        job.refresh_from_db()
+        self.assertFalse(job.is_open)
+
+        # Create story with valid PNG photo
+        self.client.post(
+            reverse("manage_story_create"),
+            data={
+                "name": "Meera Patel",
+                "photo": make_valid_image(fmt="PNG", name="meera.png"),
+                "job_role": "Operations Analyst",
+                "company": "FinServe Ltd",
+                "story": "Placed within three weeks with full interview guidance.",
+                "is_published": "on",
+            },
+        )
+        story = SuccessStory.objects.get(name="Meera Patel")
+        self.assertTrue(story.is_published)
+
+        # Update site settings
+        self.client.post(
+            reverse("manage_settings"),
+            data={
+                "whatsapp_channel_url": "https://whatsapp.com/channel/example",
+                "instagram_url": "https://instagram.com/5grecruitmentagency",
+                "linkedin_url": "https://linkedin.com/company/5grecruitmentagency",
+                "email": "hello@5grecruitmentagency.example",
+                "phone": "+91 90000 11111",
+                "address": "MG Road, Bengaluru",
+            },
+        )
+        self.assertEqual(SiteSetting.get_solo().email, "hello@5grecruitmentagency.example")
+
+        # Create application & verify only staff can download resume
+        app = JobApplication.objects.create(
+            job=job,
+            full_name="Karthik Rao",
+            email="karthik@example.com",
+            phone="+91 9123456789",
+            resume=make_valid_pdf(),
+            resume_original_name="karthik_cv.pdf",
+        )
+        dl_url = reverse("download_application_resume", args=[app.pk])
+        staff_dl = self.client.get(dl_url)
+        self.assertEqual(staff_dl.status_code, 200)
+        self.assertIn("attachment;", staff_dl["Content-Disposition"])
+        self.assertIn("karthik_cv.pdf", staff_dl["Content-Disposition"])
+        # Close streaming response without firing close_old_connections inside TestCase's atomic block.
+        request_finished.disconnect(close_old_connections)
+        try:
+            staff_dl.close()
+        finally:
+            request_finished.connect(close_old_connections)
+
+        # Non-staff user blocked from downloading resume
+        self.client.force_login(self.regular_user)
+        user_dl = self.client.get(dl_url)
+        self.assertEqual(user_dl.status_code, 403)
+
+        # Anonymous user redirected to login
+        self.client.logout()
+        anon_dl = self.client.get(dl_url)
+        self.assertEqual(anon_dl.status_code, 302)
+
+        # Public home renders story and configured settings
+        home = self.client.get(reverse("home"))
+        self.assertContains(home, "Meera Patel")
+        self.assertContains(home, "https://whatsapp.com/channel/example")
+        self.assertContains(home, "mailto:hello@5grecruitmentagency.example")
+        self.assertContains(home, "MG Road, Bengaluru")

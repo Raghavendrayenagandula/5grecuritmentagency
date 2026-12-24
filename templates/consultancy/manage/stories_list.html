@@ -1,0 +1,69 @@
+{% extends "consultancy/manage/base_manage.html" %}
+
+{% block title %}Manage Success Stories — 5G Manage{% endblock %}
+
+{% block content %}
+<div class="manage-topbar">
+  <div>
+    <h1 style="font-size: 1.75rem;">Success Stories</h1>
+    <p class="help-text" style="margin: 0.25rem 0 0;">Publish or hide placement stories and manage candidate photos.</p>
+  </div>
+  <a class="btn btn-primary btn-sm" href="{% url 'manage_story_create' %}">+ Add Story</a>
+</div>
+
+{% if stories %}
+  <div class="table-card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Candidate</th>
+          <th>Role &amp; Company</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for story in stories %}
+          <tr>
+            <td>
+              <div class="story-person">
+                <img class="story-avatar" style="width: 44px; height: 44px;" src="{{ story.photo.url }}" alt="{{ story.name }}">
+                <strong>{{ story.name }}</strong>
+              </div>
+            </td>
+            <td>{{ story.job_role }} at {{ story.company }}</td>
+            <td>
+              {% if story.is_published %}
+                <span class="badge badge-success">Published</span>
+              {% else %}
+                <span class="badge badge-muted">Hidden</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="inline-actions">
+                <a class="btn btn-secondary btn-sm" href="{% url 'manage_story_edit' story.pk %}">Edit</a>
+                <form method="post" action="{% url 'manage_story_toggle' story.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-secondary btn-sm" type="submit">
+                    {% if story.is_published %}Hide{% else %}Publish{% endif %}
+                  </button>
+                </form>
+                <form method="post" action="{% url 'manage_story_delete' story.pk %}" data-confirm="Delete success story for {{ story.name }}?">
+                  {% csrf_token %}
+                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty-state">
+    <h3>No success stories yet</h3>
+    <p>Add placed candidate stories with JPG or PNG photos up to 2 MB.</p>
+    <a class="btn btn-primary btn-sm" href="{% url 'manage_story_create' %}">+ Add Story</a>
+  </div>
+{% endif %}
+{% endblock %}

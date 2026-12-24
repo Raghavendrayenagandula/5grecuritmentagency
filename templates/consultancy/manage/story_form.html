@@ -1,0 +1,44 @@
+{% extends "consultancy/manage/base_manage.html" %}
+
+{% block title %}{% if is_edit %}Edit Story{% else %}Add Story{% endif %} — 5G Manage{% endblock %}
+
+{% block content %}
+<div class="manage-topbar">
+  <div>
+    <h1 style="font-size: 1.75rem;">{% if is_edit %}Edit Success Story{% else %}Add Success Story{% endif %}</h1>
+  </div>
+  <a class="btn btn-secondary btn-sm" href="{% url 'manage_stories' %}">&larr; Back to Stories</a>
+</div>
+
+<div class="card">
+  <form method="post" enctype="multipart/form-data" class="form-grid" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+    {% endif %}
+
+    <div class="form-row-2">
+      {% include "consultancy/partials/form_field.html" with field=form.name %}
+      {% include "consultancy/partials/form_field.html" with field=form.photo %}
+    </div>
+
+    <div class="form-row-2">
+      {% include "consultancy/partials/form_field.html" with field=form.job_role %}
+      {% include "consultancy/partials/form_field.html" with field=form.company %}
+    </div>
+
+    {% include "consultancy/partials/form_field.html" with field=form.story %}
+
+    <div class="form-group">
+      <label style="display: inline-flex; align-items: center; gap: 0.5rem;">
+        {{ form.is_published }}
+        <span>Published on public website</span>
+      </label>
+    </div>
+
+    <div>
+      <button class="btn btn-primary" type="submit">{% if is_edit %}Save Changes{% else %}Add Story{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

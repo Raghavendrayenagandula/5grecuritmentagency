@@ -1,0 +1,50 @@
+{% extends "consultancy/manage/base_manage.html" %}
+
+{% block title %}{% if is_edit %}Edit Job{% else %}Add Job{% endif %} — 5G Manage{% endblock %}
+
+{% block content %}
+<div class="manage-topbar">
+  <div>
+    <h1 style="font-size: 1.75rem;">{% if is_edit %}Edit Job{% else %}Add New Job{% endif %}</h1>
+  </div>
+  <a class="btn btn-secondary btn-sm" href="{% url 'manage_jobs' %}">&larr; Back to Jobs</a>
+</div>
+
+<div class="card">
+  <form method="post" class="form-grid" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+    {% endif %}
+
+    <div class="form-row-2">
+      {% include "consultancy/partials/form_field.html" with field=form.title %}
+      {% include "consultancy/partials/form_field.html" with field=form.category %}
+    </div>
+
+    <div class="form-row-2">
+      {% include "consultancy/partials/form_field.html" with field=form.location %}
+      {% include "consultancy/partials/form_field.html" with field=form.employment_type %}
+    </div>
+
+    <div class="form-row-2">
+      {% include "consultancy/partials/form_field.html" with field=form.experience %}
+      {% include "consultancy/partials/form_field.html" with field=form.salary_range %}
+    </div>
+
+    {% include "consultancy/partials/form_field.html" with field=form.description %}
+    {% include "consultancy/partials/form_field.html" with field=form.requirements %}
+
+    <div class="form-group">
+      <label style="display: inline-flex; align-items: center; gap: 0.5rem;">
+        {{ form.is_open }}
+        <span>Open for applications</span>
+      </label>
+    </div>
+
+    <div>
+      <button class="btn btn-primary" type="submit">{% if is_edit %}Save Changes{% else %}Create Job{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

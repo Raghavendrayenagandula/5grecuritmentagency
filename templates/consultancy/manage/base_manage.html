@@ -1,0 +1,58 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Staff Management — 5G RECRUITMENT AGENCY{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/manage.css' %}">
+</head>
+<body>
+  <div class="manage-shell">
+    <aside class="manage-sidebar">
+      <a class="manage-brand" href="{% url 'manage_dashboard' %}">
+        <span class="brand-mark" aria-hidden="true">5G</span>
+        <span>5G Manage</span>
+      </a>
+
+      {% with url_name=request.resolver_match.url_name %}
+      <nav class="manage-nav" aria-label="Staff navigation">
+        <a href="{% url 'manage_dashboard' %}" class="{% if url_name == 'manage_dashboard' %}is-active{% endif %}">Dashboard</a>
+        <a href="{% url 'manage_jobs' %}" class="{% if 'job' in url_name %}is-active{% endif %}">Jobs</a>
+        <a href="{% url 'manage_applications' %}" class="{% if 'application' in url_name %}is-active{% endif %}">Applications</a>
+        <a href="{% url 'manage_enquiries' %}" class="{% if 'enquiry' in url_name or 'enquiries' in url_name %}is-active{% endif %}">Enquiries</a>
+        <a href="{% url 'manage_stories' %}" class="{% if 'story' in url_name or 'stories' in url_name %}is-active{% endif %}">Success Stories</a>
+        <a href="{% url 'manage_reviews' %}" class="{% if 'review' in url_name %}is-active{% endif %}">Reviews</a>
+        <a href="{% url 'manage_settings' %}" class="{% if url_name == 'manage_settings' %}is-active{% endif %}">Site Settings</a>
+      </nav>
+      {% endwith %}
+
+      <div class="manage-sidebar-footer">
+        <a href="{% url 'home' %}" target="_blank" rel="noopener noreferrer">View Public Website &rarr;</a>
+        <form method="post" action="{% url 'manage_logout' %}">
+          {% csrf_token %}
+          <button class="btn btn-secondary btn-sm" type="submit" style="width: 100%;">Sign out ({{ request.user.username }})</button>
+        </form>
+      </div>
+    </aside>
+
+    <main class="manage-main">
+      {% if messages %}
+        <div class="messages-stack" role="status" aria-live="polite" style="margin-top: 0;">
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script src="{% static 'js/main.js' %}"></script>
+</body>
+</html>

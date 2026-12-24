@@ -1,0 +1,93 @@
+{% extends "consultancy/manage/base_manage.html" %}
+
+{% block title %}Enquiries — 5G Manage{% endblock %}
+
+{% block content %}
+<div class="manage-topbar">
+  <div>
+    <h1 style="font-size: 1.75rem;">Enquiries</h1>
+    <p class="help-text" style="margin: 0.25rem 0 0;">Review job seeker and employer enquiries, update progress, and download attached resumes.</p>
+  </div>
+</div>
+
+<form method="get" class="filter-bar">
+  <div class="form-group">
+    <label for="id_q">Search</label>
+    <input id="id_q" type="text" name="q" value="{{ q }}" placeholder="Name, email, phone, details">
+  </div>
+  <div class="form-group">
+    <label for="id_type">Type</label>
+    <select id="id_type" name="type">
+      <option value="">All types</option>
+      {% for key, label in type_choices %}
+        <option value="{{ key }}" {% if enquiry_type == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="id_status">Status</label>
+    <select id="id_status" name="status">
+      <option value="">All statuses</option>
+      {% for key, label in status_choices %}
+        <option value="{{ key }}" {% if status_filter == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="btn btn-secondary" type="submit">Apply</button>
+</form>
+
+{% if enquiries %}
+  <div class="table-card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Contact</th>
+          <th>Type</th>
+          <th>Details</th>
+          <th>Status</th>
+          <th>Resume</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in enquiries %}
+          <tr>
+            <td>
+              <strong>{{ item.name }}</strong>
+              <div class="help-text">{{ item.email }}</div>
+              <div class="help-text">{{ item.phone }}</div>
+            </td>
+            <td>
+              <span class="badge">{{ item.get_enquiry_type_display }}</span>
+              <div class="help-text">{{ item.created_at|date:"M j, Y H:i" }}</div>
+            </td>
+            <td style="max-width: 38ch;">{{ item.details }}</td>
+            <td>
+              <form method="post" action="{% url 'manage_enquiry_status' item.pk %}" class="inline-actions">
+                {% csrf_token %}
+                <select name="status" class="status-select" aria-label="Status for {{ item.name }}">
+                  {% for key, label in status_choices %}
+                    <option value="{{ key }}" {% if item.status == key %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-secondary btn-sm" type="submit">Update</button>
+              </form>
+            </td>
+            <td>
+              {% if item.resume %}
+                <a class="btn btn-primary btn-sm" href="{% url 'download_enquiry_resume' item.pk %}">Download</a>
+              {% else %}
+                <span class="help-text">None</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty-state">
+    <h3>No enquiries found</h3>
+    <p>Enquiries from job seekers and employers will appear here.</p>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "consultancy/manage/base_manage.html" %}
+
+{% block title %}Manage Reviews — 5G Manage{% endblock %}
+
+{% block content %}
+<div class="manage-topbar">
+  <div>
+    <h1 style="font-size: 1.75rem;">Reviews Moderation</h1>
+    <p class="help-text" style="margin: 0.25rem 0 0;">Approve, reject, or delete visitor reviews. Emails are visible only to staff.</p>
+  </div>
+</div>
+
+<form method="get" class="filter-bar" style="grid-template-columns: 1fr auto;">
+  <div class="form-group">
+    <label for="id_status">Filter by Status</label>
+    <select id="id_status" name="status">
+      <option value="">All reviews</option>
+      <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+      <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+      <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+    </select>
+  </div>
+  <button class="btn btn-secondary" type="submit">Filter</button>
+</form>
+
+{% if reviews %}
+  <div class="table-card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Reviewer</th>
+          <th>Rating</th>
+          <th>Comment</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for review in reviews %}
+          <tr>
+            <td>
+              <strong>{{ review.name }}</strong>
+              <div class="help-text">{{ review.email }}</div>
+            </td>
+            <td>{{ review.rating }} / 5</td>
+            <td style="max-width: 40ch;">{{ review.comment }}</td>
+            <td>
+              {% if review.status == 'approved' %}
+                <span class="badge badge-success">Approved</span>
+              {% elif review.status == 'rejected' %}
+                <span class="badge badge-muted">Rejected</span>
+              {% else %}
+                <span class="badge">Pending</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="inline-actions">
+                {% if review.status != 'approved' %}
+                  <form method="post" action="{% url 'manage_review_status' review.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="status" value="approved">
+                    <button class="btn btn-primary btn-sm" type="submit">Approve</button>
+                  </form>
+                {% endif %}
+                {% if review.status != 'rejected' %}
+                  <form method="post" action="{% url 'manage_review_status' review.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="status" value="rejected">
+                    <button class="btn btn-secondary btn-sm" type="submit">Reject</button>
+                  </form>
+                {% endif %}
+                <form method="post" action="{% url 'manage_review_delete' review.pk %}" data-confirm="Delete review from {{ review.name }}?">
+                  {% csrf_token %}
+                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty-state">
+    <h3>No reviews found</h3>
+    <p>Visitor reviews submitted on the home page will appear here for moderation.</p>
+  </div>
+{% endif %}
+{% endblock %}

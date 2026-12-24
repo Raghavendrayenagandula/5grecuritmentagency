@@ -1,0 +1,339 @@
+{% extends "consultancy/base.html" %}
+
+{% block title %}5G RECRUITMENT AGENCY — The Right Job. The Right Hire.{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container">
+    <div class="hero-card">
+      <div>
+        <span class="hero-eyebrow">Trusted Recruitment &amp; Staffing Partner</span>
+        <h1>The right job. The right hire.</h1>
+        <p class="hero-lead">
+          We connect job seekers with employers, from first resume review to joining day.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="{% url 'job_list' %}">Find me a job</a>
+          <a class="btn btn-secondary" href="#contact" data-enquiry-type="employer">Hire staff</a>
+        </div>
+      </div>
+
+      <div class="hero-highlights">
+        <div class="hero-highlight-item">
+          <strong>For Job Seekers</strong>
+          <span>Tailored job matching, resume guidance, interview prep, and zero security deposit.</span>
+        </div>
+        <div class="hero-highlight-item">
+          <strong>For Employers</strong>
+          <span>Permanent, contract, and bulk hiring backed by vetted candidate screening.</span>
+        </div>
+        <div class="hero-highlight-item">
+          <strong>End-to-End Follow-Up</strong>
+          <span>Dedicated coordination from initial shortlisting all the way through joining day.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="services">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Services</h2>
+        <p class="section-subtitle">Focused recruitment support for both career seekers and growing teams.</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <article class="card">
+        <span class="badge">Job Seekers</span>
+        <h3 class="card-title" style="margin-top: 0.75rem;">Career Support</h3>
+        <ul class="service-list">
+          <li>Job matching aligned with your skills, location, and career goals</li>
+          <li>Resume guidance to highlight relevant experience clearly</li>
+          <li>Interview preparation with practical role-specific tips</li>
+          <li>Follow-up until joining day and onboarding support</li>
+        </ul>
+        <div class="deposit-note">No security deposit.</div>
+      </article>
+
+      <article class="card">
+        <span class="badge">Employers</span>
+        <h3 class="card-title" style="margin-top: 0.75rem;">Flexible Hiring Solutions</h3>
+        <ul class="service-list">
+          <li>Permanent hiring for full-time core roles across departments</li>
+          <li>Contract staffing for project-based and seasonal requirements</li>
+          <li>Bulk hiring drives for fast-scaling operations and customer teams</li>
+          <li>Screened candidate shortlists ready for interview</li>
+        </ul>
+        <div style="margin-top: 1.2rem;">
+          <a class="btn btn-secondary btn-sm" href="#contact" data-enquiry-type="employer">Request Hiring Support</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="jobs">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Open Positions</h2>
+        <p class="section-subtitle">Browse active roles and submit your resume directly.</p>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{% url 'job_list' %}">View all jobs</a>
+    </div>
+
+    {% if featured_jobs %}
+      <div class="grid-3">
+        {% for job in featured_jobs %}
+          <article class="card job-card">
+            <div>
+              <span class="badge">{{ job.category }}</span>
+              <h3 class="card-title" style="margin-top: 0.7rem;">
+                <a href="{% url 'job_detail' job.slug %}" style="color: inherit;">{{ job.title }}</a>
+              </h3>
+              <div class="job-meta">
+                <span>{{ job.location }}</span>
+                <span>&bull;</span>
+                <span>{{ job.get_employment_type_display }}</span>
+                {% if job.experience %}
+                  <span>&bull;</span>
+                  <span>{{ job.experience }}</span>
+                {% endif %}
+              </div>
+              <p class="job-excerpt">{{ job.description|truncatewords:22 }}</p>
+            </div>
+            <div>
+              <a class="btn btn-primary btn-sm" href="{% url 'job_detail' job.slug %}">View &amp; Apply</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No open positions listed right now</h3>
+        <p>
+          New openings are updated regularly. Share your resume through our enquiry form below and our team will contact you when a matching role opens.
+        </p>
+        <a class="btn btn-primary btn-sm" href="#contact" data-enquiry-type="job_seeker">Submit Your Resume</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section" id="how-it-works">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">How It Works</h2>
+        <p class="section-subtitle">Four straightforward steps from first conversation to joining day.</p>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <article class="card step-card">
+        <span class="step-number">1</span>
+        <h3>Register</h3>
+        <p>Apply to an open role or share your resume and career preferences through our enquiry form.</p>
+      </article>
+      <article class="card step-card">
+        <span class="step-number">2</span>
+        <h3>Match</h3>
+        <p>We review your profile, refine your resume, and match you with verified employer requirements.</p>
+      </article>
+      <article class="card step-card">
+        <span class="step-number">3</span>
+        <h3>Interview</h3>
+        <p>Receive interview preparation, scheduling support, and timely feedback at every round.</p>
+      </article>
+      <article class="card step-card">
+        <span class="step-number">4</span>
+        <h3>Join</h3>
+        <p>We follow up through offer acceptance and onboarding until your joining day is complete.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="industries">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Industries We Serve</h2>
+        <p class="section-subtitle">Specialized hiring networks across key growth sectors.</p>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      {% for industry in industries %}
+        <a class="card industry-card" href="{% url 'job_list' %}?category={{ industry.name|urlencode }}">
+          <div>
+            <h3 class="card-title">{{ industry.name }}</h3>
+            <p>{{ industry.description }}</p>
+          </div>
+          <span class="industry-link-label">Browse {{ industry.name }} jobs &rarr;</span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section" id="stories">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Success Stories</h2>
+        <p class="section-subtitle">Real placements supported by our consultancy team.</p>
+      </div>
+    </div>
+
+    {% if stories %}
+      <div class="grid-3">
+        {% for story in stories %}
+          <article class="card story-card">
+            <div class="story-person">
+              <img class="story-avatar" src="{{ story.photo.url }}" alt="{{ story.name }}">
+              <div>
+                <h3 style="font-size: 1.05rem;">{{ story.name }}</h3>
+                <p class="story-role">{{ story.job_role }} &middot; {{ story.company }}</p>
+              </div>
+            </div>
+            <p class="story-quote">{{ story.story }}</p>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>Success stories coming soon</h3>
+        <p>As candidates are placed through our team, their placement journeys will appear here.</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section" id="reviews">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Feedback &amp; Reviews</h2>
+        <p class="section-subtitle">Verified feedback approved by our team. Email addresses are always kept private.</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="align-items: start;">
+      <div class="form-grid">
+        {% if reviews %}
+          {% for review in reviews %}
+            <article class="card">
+              <div class="review-meta">
+                <strong>{{ review.name }}</strong>
+                <span class="review-stars" aria-label="{{ review.rating }} out of 5 stars">
+                  {% for _ in "12345"|make_list %}
+                    {% if forloop.counter <= review.rating %}&#9733;{% else %}&#9734;{% endif %}
+                  {% endfor %}
+                </span>
+              </div>
+              <p class="review-comment">{{ review.comment }}</p>
+              <div class="review-date" style="margin-top: 0.6rem;">{{ review.created_at|date:"M j, Y" }}</div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state">
+            <h3>No published reviews yet</h3>
+            <p>Have you worked with 5G RECRUITMENT AGENCY? Share your experience using the form alongside.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Leave a Review</h3>
+        <p class="help-text" style="margin-top: 0;">
+          Reviews appear publicly after admin approval. Your email address is never shown publicly.
+        </p>
+
+        <form method="post" action="{% url 'submit_review' %}" class="form-grid" novalidate>
+          {% csrf_token %}
+          {{ review_form.form_token }}
+          <div class="hp-wrapper" aria-hidden="true">
+            {{ review_form.website }}
+          </div>
+
+          {% if review_form.non_field_errors %}
+            <div class="alert alert-error">
+              {% for err in review_form.non_field_errors %}{{ err }}{% endfor %}
+            </div>
+          {% endif %}
+
+          {% include "consultancy/partials/form_field.html" with field=review_form.name %}
+          {% include "consultancy/partials/form_field.html" with field=review_form.email %}
+
+          <div class="form-group">
+            <label>Rating</label>
+            <div class="star-picker">
+              {% for choice in review_form.rating %}
+                {{ choice.tag }}
+                <label for="{{ choice.id_for_label }}" title="{{ choice.choice_label }}">&#9733;</label>
+              {% endfor %}
+            </div>
+            {% if review_form.rating.errors %}
+              <ul class="field-errors">
+                {% for error in review_form.rating.errors %}<li>{{ error }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+
+          {% include "consultancy/partials/form_field.html" with field=review_form.comment %}
+
+          <button class="btn btn-primary" type="submit">Submit Review</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="contact">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Get in Touch</h2>
+        <p class="section-subtitle">Looking for your next role or hiring talent? Send us an enquiry.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <form method="post" action="{% url 'submit_enquiry' %}" enctype="multipart/form-data" class="form-grid" novalidate>
+        {% csrf_token %}
+        {{ enquiry_form.form_token }}
+        <div class="hp-wrapper" aria-hidden="true">
+          {{ enquiry_form.website }}
+        </div>
+
+        {% if enquiry_form.non_field_errors %}
+          <div class="alert alert-error">
+            {% for err in enquiry_form.non_field_errors %}{{ err }}{% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="form-row-2">
+          {% include "consultancy/partials/form_field.html" with field=enquiry_form.name %}
+          {% include "consultancy/partials/form_field.html" with field=enquiry_form.enquiry_type %}
+        </div>
+
+        <div class="form-row-2">
+          {% include "consultancy/partials/form_field.html" with field=enquiry_form.phone %}
+          {% include "consultancy/partials/form_field.html" with field=enquiry_form.email %}
+        </div>
+
+        {% include "consultancy/partials/form_field.html" with field=enquiry_form.details %}
+        {% include "consultancy/partials/form_field.html" with field=enquiry_form.resume %}
+
+        <div>
+          <button class="btn btn-primary" type="submit">Send Enquiry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

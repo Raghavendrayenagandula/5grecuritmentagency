@@ -1,0 +1,38 @@
+{% extends "consultancy/manage/base_manage.html" %}
+
+{% block title %}Site Settings — 5G Manage{% endblock %}
+
+{% block content %}
+<div class="manage-topbar">
+  <div>
+    <h1 style="font-size: 1.75rem;">Site Settings</h1>
+    <p class="help-text" style="margin: 0.25rem 0 0;">Update social channels, email, phone, and office address shown in the footer and floating buttons.</p>
+  </div>
+</div>
+
+<div class="card">
+  <form method="post" class="form-grid" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+    {% endif %}
+
+    <div class="form-row-2">
+      {% include "consultancy/partials/form_field.html" with field=form.whatsapp_channel_url %}
+      {% include "consultancy/partials/form_field.html" with field=form.instagram_url %}
+    </div>
+
+    <div class="form-row-2">
+      {% include "consultancy/partials/form_field.html" with field=form.linkedin_url %}
+      {% include "consultancy/partials/form_field.html" with field=form.email %}
+    </div>
+
+    {% include "consultancy/partials/form_field.html" with field=form.phone %}
+    {% include "consultancy/partials/form_field.html" with field=form.address %}
+
+    <div>
+      <button class="btn btn-primary" type="submit">Save Settings</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

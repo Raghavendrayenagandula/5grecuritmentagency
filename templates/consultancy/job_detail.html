@@ -1,0 +1,87 @@
+{% extends "consultancy/base.html" %}
+
+{% block title %}{{ job.title }} — 5G RECRUITMENT AGENCY{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <p style="margin-bottom: 1.25rem;">
+      <a href="{% url 'job_list' %}">&larr; Back to all jobs</a>
+    </p>
+
+    <div class="detail-layout">
+      <article class="card">
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
+          <span class="badge">{{ job.category }}</span>
+          {% if job.is_open %}
+            <span class="badge badge-success">Open</span>
+          {% else %}
+            <span class="badge badge-muted">Closed</span>
+          {% endif %}
+        </div>
+
+        <h1 style="font-size: clamp(1.6rem, 3vw, 2.25rem);">{{ job.title }}</h1>
+
+        <div class="job-meta" style="margin-top: 0.8rem;">
+          <span>Location: <strong>{{ job.location }}</strong></span>
+          <span>&bull;</span>
+          <span>Type: <strong>{{ job.get_employment_type_display }}</strong></span>
+          {% if job.experience %}
+            <span>&bull;</span>
+            <span>Experience: <strong>{{ job.experience }}</strong></span>
+          {% endif %}
+          {% if job.salary_range %}
+            <span>&bull;</span>
+            <span>Compensation: <strong>{{ job.salary_range }}</strong></span>
+          {% endif %}
+        </div>
+
+        <h2 style="font-size: 1.15rem; margin-top: 1.75rem;">Role Overview</h2>
+        <div class="prose-block">{{ job.description }}</div>
+
+        {% if job.requirements %}
+          <h2 style="font-size: 1.15rem; margin-top: 1.5rem;">Requirements</h2>
+          <div class="prose-block">{{ job.requirements }}</div>
+        {% endif %}
+      </article>
+
+      <aside class="card">
+        <h2 class="card-title">Apply for This Role</h2>
+        {% if job.is_open %}
+          <p class="help-text" style="margin-top: 0;">
+            No security deposit or registration fee. Upload your resume in PDF, DOC, or DOCX format (max 2 MB).
+          </p>
+
+          <form method="post" enctype="multipart/form-data" class="form-grid" novalidate>
+            {% csrf_token %}
+            {{ form.form_token }}
+            <div class="hp-wrapper" aria-hidden="true">
+              {{ form.website }}
+            </div>
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-error">
+                {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+              </div>
+            {% endif %}
+
+            {% include "consultancy/partials/form_field.html" with field=form.full_name %}
+            {% include "consultancy/partials/form_field.html" with field=form.email %}
+            {% include "consultancy/partials/form_field.html" with field=form.phone %}
+            {% include "consultancy/partials/form_field.html" with field=form.cover_note %}
+            {% include "consultancy/partials/form_field.html" with field=form.resume %}
+
+            <button class="btn btn-primary" type="submit">Submit Application</button>
+          </form>
+        {% else %}
+          <div class="empty-state">
+            <h3>Applications Closed</h3>
+            <p>This position is no longer accepting applications, but you can explore other open roles or send a general enquiry.</p>
+            <a class="btn btn-primary btn-sm" href="{% url 'job_list' %}">Browse Open Jobs</a>
+          </div>
+        {% endif %}
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

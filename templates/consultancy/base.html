@@ -1,0 +1,130 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}5G RECRUITMENT AGENCY — Recruitment &amp; Staffing{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="{% url 'home' %}">
+        <span class="brand-mark" aria-hidden="true">5G</span>
+        <span class="brand-name">5G RECRUITMENT AGENCY</span>
+      </a>
+
+      <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="primary-navigation">
+        Menu
+      </button>
+
+      <nav class="site-nav" id="primary-navigation" data-site-nav aria-label="Primary navigation">
+        <a href="{% url 'home' %}#services">Services</a>
+        <a href="{% url 'job_list' %}" class="{% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_detail' %}is-active{% endif %}">Jobs</a>
+        <a href="{% url 'home' %}#stories">Success Stories</a>
+        <a href="{% url 'home' %}#reviews">Reviews</a>
+        <a href="{% url 'home' %}#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    {% if messages %}
+      <div class="container messages-stack" role="status" aria-live="polite">
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="brand-link" style="margin-bottom: 0.75rem;">
+            <span class="brand-mark" aria-hidden="true">5G</span>
+            <span class="brand-name">5G RECRUITMENT AGENCY</span>
+          </div>
+          <p class="footer-muted">
+            Connecting job seekers and employers from first resume review to joining day.
+          </p>
+          {% if site_settings.address %}
+            <p class="footer-muted">{{ site_settings.address }}</p>
+          {% endif %}
+        </div>
+
+        <div>
+          <h3 class="footer-heading">Contact</h3>
+          <p class="footer-muted">
+            Email:
+            {% if site_settings.email %}
+              <a href="mailto:{{ site_settings.email }}" target="_blank" rel="noopener noreferrer">{{ site_settings.email }}</a>
+            {% else %}
+              <span>Not configured yet</span>
+            {% endif %}
+          </p>
+          <p class="footer-muted">
+            Phone:
+            {% if site_settings.phone %}
+              <a href="tel:{{ site_settings.phone }}">{{ site_settings.phone }}</a>
+            {% else %}
+              <span>Not configured yet</span>
+            {% endif %}
+          </p>
+        </div>
+
+        <div>
+          <h3 class="footer-heading">Connect With Us</h3>
+          <div class="social-row">
+            <a class="social-btn" href="{% if site_settings.whatsapp_channel_url %}{{ site_settings.whatsapp_channel_url }}{% else %}{% url 'home' %}#contact{% endif %}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Channel">
+              {% include "consultancy/partials/icon_whatsapp.html" %}
+              <span>WhatsApp Channel</span>
+            </a>
+            <a class="social-btn" href="{% if site_settings.instagram_url %}{{ site_settings.instagram_url }}{% else %}{% url 'home' %}#contact{% endif %}" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+              {% include "consultancy/partials/icon_instagram.html" %}
+              <span>Instagram</span>
+            </a>
+            <a class="social-btn" href="{% if site_settings.linkedin_url %}{{ site_settings.linkedin_url }}{% else %}{% url 'home' %}#contact{% endif %}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+              {% include "consultancy/partials/icon_linkedin.html" %}
+              <span>LinkedIn</span>
+            </a>
+            <a class="social-btn" href="{% if site_settings.email %}mailto:{{ site_settings.email }}{% else %}{% url 'home' %}#contact{% endif %}" target="_blank" rel="noopener noreferrer" aria-label="Email">
+              {% include "consultancy/partials/icon_email.html" %}
+              <span>Email</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; {% now "Y" %} 5G RECRUITMENT AGENCY. All rights reserved.</span>
+      </div>
+    </div>
+  </footer>
+
+  <aside class="floating-dock" aria-label="Quick contact channels">
+    <a class="floating-btn" href="{% if site_settings.whatsapp_channel_url %}{{ site_settings.whatsapp_channel_url }}{% else %}{% url 'home' %}#contact{% endif %}" target="_blank" rel="noopener noreferrer" title="WhatsApp Channel" aria-label="WhatsApp Channel">
+      {% include "consultancy/partials/icon_whatsapp.html" %}
+    </a>
+    <a class="floating-btn" href="{% if site_settings.instagram_url %}{{ site_settings.instagram_url }}{% else %}{% url 'home' %}#contact{% endif %}" target="_blank" rel="noopener noreferrer" title="Instagram" aria-label="Instagram">
+      {% include "consultancy/partials/icon_instagram.html" %}
+    </a>
+    <a class="floating-btn" href="{% if site_settings.linkedin_url %}{{ site_settings.linkedin_url }}{% else %}{% url 'home' %}#contact{% endif %}" target="_blank" rel="noopener noreferrer" title="LinkedIn" aria-label="LinkedIn">
+      {% include "consultancy/partials/icon_linkedin.html" %}
+    </a>
+    <a class="floating-btn" href="{% if site_settings.email %}mailto:{{ site_settings.email }}{% else %}{% url 'home' %}#contact{% endif %}" target="_blank" rel="noopener noreferrer" title="Email" aria-label="Email">
+      {% include "consultancy/partials/icon_email.html" %}
+    </a>
+  </aside>
+
+  <script src="{% static 'js/main.js' %}"></script>
+</body>
+</html>

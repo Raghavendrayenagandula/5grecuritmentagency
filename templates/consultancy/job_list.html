@@ -1,0 +1,103 @@
+{% extends "consultancy/base.html" %}
+
+{% block title %}Open Jobs — 5G RECRUITMENT AGENCY{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">Open Jobs</h1>
+        <p class="section-subtitle">Search active vacancies by keyword, location, or industry category.</p>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{% url 'home' %}#contact" data-enquiry-type="job_seeker">Can't find your role? Send resume</a>
+    </div>
+
+    <form method="get" action="{% url 'job_list' %}" class="filter-bar">
+      <div class="form-group">
+        <label for="id_q">Keyword</label>
+        <input id="id_q" type="text" name="q" value="{{ query }}" placeholder="Job title, skills, or keywords">
+      </div>
+
+      <div class="form-group">
+        <label for="id_location">Location</label>
+        <select id="id_location" name="location">
+          <option value="">All locations</option>
+          {% for loc in locations %}
+            <option value="{{ loc }}" {% if selected_location == loc %}selected{% endif %}>{{ loc }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="id_category">Category</label>
+        <select id="id_category" name="category">
+          <option value="">All categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="display: flex; gap: 0.5rem;">
+        <button class="btn btn-primary" type="submit">Filter</button>
+        {% if query or selected_location or selected_category %}
+          <a class="btn btn-secondary" href="{% url 'job_list' %}">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if jobs %}
+      <div class="grid-3">
+        {% for job in jobs %}
+          <article class="card job-card">
+            <div>
+              <span class="badge">{{ job.category }}</span>
+              <h2 class="card-title" style="margin-top: 0.7rem;">
+                <a href="{% url 'job_detail' job.slug %}" style="color: inherit;">{{ job.title }}</a>
+              </h2>
+              <div class="job-meta">
+                <span>{{ job.location }}</span>
+                <span>&bull;</span>
+                <span>{{ job.get_employment_type_display }}</span>
+                {% if job.experience %}
+                  <span>&bull;</span>
+                  <span>{{ job.experience }}</span>
+                {% endif %}
+              </div>
+              <p class="job-excerpt">{{ job.description|truncatewords:25 }}</p>
+            </div>
+            <div>
+              <a class="btn btn-primary btn-sm" href="{% url 'job_detail' job.slug %}">View Details &amp; Apply</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+
+      {% if page_obj.has_other_pages %}
+        <nav class="pagination" aria-label="Job pages">
+          {% if page_obj.has_previous %}
+            <a class="btn btn-secondary btn-sm" href="?q={{ query|urlencode }}&location={{ selected_location|urlencode }}&category={{ selected_category|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a>
+          {% endif %}
+          <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+          {% if page_obj.has_next %}
+            <a class="btn btn-secondary btn-sm" href="?q={{ query|urlencode }}&location={{ selected_location|urlencode }}&category={{ selected_category|urlencode }}&page={{ page_obj.next_page_number }}">Next</a>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="empty-state">
+        <h3>No matching open jobs found</h3>
+        <p>
+          {% if query or selected_location or selected_category %}
+            Try clearing your filters or submit your resume directly so our team can notify you about relevant openings.
+          {% else %}
+            There are currently no open jobs listed. Submit your resume via our enquiry form and we will reach out as roles open.
+          {% endif %}
+        </p>
+        <a class="btn btn-primary btn-sm" href="{% url 'home' %}#contact" data-enquiry-type="job_seeker">Submit Enquiry &amp; Resume</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
