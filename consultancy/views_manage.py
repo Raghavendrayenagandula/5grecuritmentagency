@@ -76,7 +76,7 @@ def manage_login(request):
         "consultancy/manage/login.html",
         {
             "form": form,
-            "next": request.GET.get("next", ""),
+            "next": request.POST.get("next") or request.GET.get("next", ""),
         },
     )
 

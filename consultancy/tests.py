@@ -445,6 +445,20 @@ class AdminRegistrationTests(ConsultancyBaseTestCase):
         anon_create = self.client.get(create_url)
         self.assertRedirects(anon_create, f"{reverse('manage_login')}?next={create_url}")
 
+        # Login page shows Register Admin link beside Back to public website
+        login_page = self.client.get(reverse("manage_login"))
+        self.assertContains(login_page, "Back to public website")
+        self.assertContains(login_page, f'href="{create_url}"')
+        self.assertContains(login_page, "Register Admin")
+
+        # Signing in as superuser with ?next=/manage/admins/create/ lands on the registration form
+        login_next = self.client.post(
+            f"{reverse('manage_login')}?next={create_url}",
+            data={"username": "superadmin", "password": "StrongSuperPassword!123", "next": create_url},
+        )
+        self.assertRedirects(login_next, create_url)
+        self.client.logout()
+
         # Non-staff user gets 403
         self.client.force_login(self.regular_user)
         self.assertEqual(self.client.get(admins_url).status_code, 403)
