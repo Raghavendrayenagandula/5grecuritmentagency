@@ -189,12 +189,18 @@ MAX_PHOTO_SIZE_BYTES = 2 * 1024 * 1024
 # Password reset links expire after 1 hour for staff accounts.
 PASSWORD_RESET_TIMEOUT = 3600
 
-# Email settings (falls back to console backend until EMAIL_HOST is configured).
+# Email settings (Brevo HTTPS API works on Render free tier; falls back to SMTP, then console).
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME", "5G RECRUITMENT AGENCY").strip()
 EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "").strip() or (
-    "django.core.mail.backends.smtp.EmailBackend"
-    if EMAIL_HOST
-    else "django.core.mail.backends.console.EmailBackend"
+    "consultancy.email_backends.BrevoEmailBackend"
+    if BREVO_API_KEY
+    else (
+        "django.core.mail.backends.smtp.EmailBackend"
+        if EMAIL_HOST
+        else "django.core.mail.backends.console.EmailBackend"
+    )
 )
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "").strip() or "587")
 EMAIL_USE_TLS = get_env_bool("EMAIL_USE_TLS", default=True)
@@ -205,6 +211,23 @@ DEFAULT_FROM_EMAIL = (
     or EMAIL_HOST_USER
     or "noreply@5grecruitmentagency.com"
 )
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "loggers": {
+        "consultancy": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"

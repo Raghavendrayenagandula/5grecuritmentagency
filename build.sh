@@ -30,6 +30,8 @@ else:
     )
     if email:
         user.email = email
+    elif not user.email:
+        print("WARNING: DJANGO_SUPERUSER_EMAIL is not set; password reset emails will not match this user.")
     user.is_staff = True
     user.is_superuser = True
     user.is_active = True

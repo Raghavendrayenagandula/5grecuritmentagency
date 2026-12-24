@@ -1,3 +1,4 @@
+import logging
 import os
 from functools import wraps
 
@@ -24,6 +25,7 @@ from .models import Enquiry, Job, JobApplication, Review, SiteSetting, SuccessSt
 from .spam import is_rate_limited
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 def staff_required(view_func):
@@ -97,6 +99,7 @@ class StaffPasswordResetView(PasswordResetView):
     form_class = StaffPasswordResetForm
     template_name = "consultancy/manage/password_reset_form.html"
     email_template_name = "consultancy/manage/password_reset_email.txt"
+    html_email_template_name = "consultancy/manage/password_reset_email.html"
     subject_template_name = "consultancy/manage/password_reset_subject.txt"
     success_url = reverse_lazy("manage_password_reset_done")
 
@@ -106,6 +109,17 @@ class StaffPasswordResetView(PasswordResetView):
             form = self.get_form()
             return self.render_to_response(self.get_context_data(form=form))
         return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        try:
+            return super().form_valid(form)
+        except Exception:
+            logger.exception("Failed to send staff password reset email.")
+            messages.error(
+                self.request,
+                "Could not send the password reset email right now. Please check the server email configuration and try again.",
+            )
+            return self.render_to_response(self.get_context_data(form=form))
 
 
 @staff_required

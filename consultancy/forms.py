@@ -1,3 +1,4 @@
+import logging
 import os
 
 from django import forms
@@ -13,6 +14,8 @@ from django.db.models import Q
 
 from .models import Enquiry, Job, JobApplication, Review, SiteSetting, SuccessStory
 from .spam import generate_form_token, verify_form_token
+
+logger = logging.getLogger(__name__)
 
 
 class SpamProtectedFormMixin(forms.Form):
@@ -148,16 +151,19 @@ class StaffPasswordResetForm(PasswordResetForm):
         """Only allow password reset emails for active staff or superuser accounts."""
         User = get_user_model()
         email_field_name = User.get_email_field_name()
-        active_staff = User._default_manager.filter(
-            Q(is_staff=True) | Q(is_superuser=True),
-            is_active=True,
-            **{f"{email_field_name}__iexact": email},
+        active_staff = list(
+            User._default_manager.filter(
+                Q(is_staff=True) | Q(is_superuser=True),
+                is_active=True,
+                **{f"{email_field_name}__iexact": email.strip()},
+            )
         )
-        return (
-            user
-            for user in active_staff
-            if user.has_usable_password()
-        )
+        usable_users = [user for user in active_staff if user.has_usable_password()]
+        if not usable_users:
+            logger.info("Password reset requested, but no active staff account matched the submitted email.")
+        else:
+            logger.info("Password reset matched %d active staff account(s).", len(usable_users))
+        return iter(usable_users)
 
 
 class StaffSetPasswordForm(SetPasswordForm):

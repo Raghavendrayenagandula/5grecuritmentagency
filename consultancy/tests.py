@@ -1,19 +1,25 @@
 import io
+import json
 import os
 import tempfile
 import time
+import urllib.error
 import zipfile
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.mail import EmailMultiAlternatives
 from django.core.signals import request_finished
 from django.db import close_old_connections
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
+from .email_backends import BREVO_EMAIL_API_URL, BrevoEmailBackend
 from .models import Enquiry, Job, JobApplication, Review, SiteSetting, SuccessStory
 from .spam import FORM_SIGNER
 
@@ -642,6 +648,8 @@ class PasswordResetTests(ConsultancyBaseTestCase):
         self.assertEqual(len(mail.outbox), 1)
         body = mail.outbox[0].body
         self.assertIn("/manage/password-reset/", body)
+        self.assertEqual(len(mail.outbox[0].alternatives), 1)
+        self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
 
         # Extract confirm path from email body
         reset_link = next(line.strip() for line in body.splitlines() if "/manage/password-reset/" in line)
@@ -705,5 +713,86 @@ class PasswordResetTests(ConsultancyBaseTestCase):
         blocked = self.client.post(reset_url, data={"email": "nobody@example.com"})
         self.assertEqual(blocked.status_code, 200)
         self.assertContains(blocked, "Too many reset requests")
+
+    def test_reset_shows_friendly_error_when_email_delivery_fails(self):
+        with patch("consultancy.forms.StaffPasswordResetForm.send_mail", side_effect=RuntimeError("Brevo down")):
+            resp = self.client.post(
+                reverse("manage_password_reset"),
+                data={"email": self.staff_user.email},
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Could not send the password reset email right now")
+
+
+class BrevoEmailBackendTests(TestCase):
+    def test_send_messages_builds_brevo_https_request(self):
+        mock_response = MagicMock()
+        mock_response.getcode.return_value = 201
+        mock_response.__enter__.return_value = mock_response
+        mock_response.__exit__.return_value = False
+
+        msg = EmailMultiAlternatives(
+            subject="Password Reset",
+            body="Reset link: https://example.com/reset",
+            from_email="5G Team <sender@example.com>",
+            to=["Staff User <staff@example.com>"],
+        )
+        msg.attach_alternative("<p>Reset link</p>", "text/html")
+
+        backend = BrevoEmailBackend(api_key="xkeysib-test-key")
+        with patch("consultancy.email_backends.urllib.request.urlopen", return_value=mock_response) as mock_open:
+            sent = backend.send_messages([msg])
+
+        self.assertEqual(sent, 1)
+        mock_open.assert_called_once()
+        req = mock_open.call_args[0][0]
+        self.assertEqual(req.full_url, BREVO_EMAIL_API_URL)
+        self.assertEqual(req.get_method(), "POST")
+        self.assertEqual(req.get_header("Api-key"), "xkeysib-test-key")
+
+        payload = json.loads(req.data.decode("utf-8"))
+        self.assertEqual(payload["sender"], {"email": "sender@example.com", "name": "5G Team"})
+        self.assertEqual(payload["to"], [{"email": "staff@example.com", "name": "Staff User"}])
+        self.assertEqual(payload["subject"], "Password Reset")
+        self.assertEqual(payload["textContent"], "Reset link: https://example.com/reset")
+        self.assertEqual(payload["htmlContent"], "<p>Reset link</p>")
+
+    def test_missing_api_key_and_http_errors(self):
+        msg = EmailMultiAlternatives(
+            subject="Test",
+            body="Hello",
+            from_email="sender@example.com",
+            to=["staff@example.com"],
+        )
+
+        # Missing key
+        with self.assertRaises(ImproperlyConfigured):
+            BrevoEmailBackend(api_key="").send_messages([msg])
+        self.assertEqual(BrevoEmailBackend(api_key="", fail_silently=True).send_messages([msg]), 0)
+
+        # HTTP error
+        http_err = urllib.error.HTTPError(
+            url=BREVO_EMAIL_API_URL,
+            code=401,
+            msg="Unauthorized",
+            hdrs=None,
+            fp=io.BytesIO(b'{"message":"Invalid api-key"}'),
+        )
+        with patch("consultancy.email_backends.urllib.request.urlopen", side_effect=http_err):
+            with self.assertRaises(RuntimeError):
+                BrevoEmailBackend(api_key="bad-key").send_messages([msg])
+
+        http_err_silent = urllib.error.HTTPError(
+            url=BREVO_EMAIL_API_URL,
+            code=401,
+            msg="Unauthorized",
+            hdrs=None,
+            fp=io.BytesIO(b'{"message":"Invalid api-key"}'),
+        )
+        with patch("consultancy.email_backends.urllib.request.urlopen", side_effect=http_err_silent):
+            self.assertEqual(
+                BrevoEmailBackend(api_key="bad-key", fail_silently=True).send_messages([msg]),
+                0,
+            )
 
 
