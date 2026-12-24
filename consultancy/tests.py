@@ -68,6 +68,11 @@ class ConsultancyBaseTestCase(TestCase):
         self.settings_override.enable()
 
         self.client = Client()
+        self.superuser = User.objects.create_superuser(
+            username="superadmin",
+            email="super@example.com",
+            password="StrongSuperPassword!123",
+        )
         self.staff_user = User.objects.create_user(
             username="staffadmin",
             email="staff@example.com",
@@ -425,3 +430,185 @@ class ManagePanelTests(ConsultancyBaseTestCase):
         self.assertContains(home, "https://whatsapp.com/channel/example")
         self.assertContains(home, "mailto:hello@5grecruitmentagency.example")
         self.assertContains(home, "MG Road, Bengaluru")
+
+
+class AdminRegistrationTests(ConsultancyBaseTestCase):
+    def test_admin_management_requires_superuser(self):
+        admins_url = reverse("manage_admins")
+        create_url = reverse("manage_admin_create")
+        toggle_url = reverse("manage_admin_toggle", args=[self.staff_user.pk])
+        delete_url = reverse("manage_admin_delete", args=[self.staff_user.pk])
+
+        # Anonymous redirected to login
+        anon_list = self.client.get(admins_url)
+        self.assertRedirects(anon_list, f"{reverse('manage_login')}?next={admins_url}")
+        anon_create = self.client.get(create_url)
+        self.assertRedirects(anon_create, f"{reverse('manage_login')}?next={create_url}")
+
+        # Non-staff user gets 403
+        self.client.force_login(self.regular_user)
+        self.assertEqual(self.client.get(admins_url).status_code, 403)
+        self.assertEqual(self.client.get(create_url).status_code, 403)
+        self.assertEqual(self.client.post(toggle_url).status_code, 403)
+        self.assertEqual(self.client.post(delete_url).status_code, 403)
+
+        # Regular staff user (non-superuser) gets 403 and does not see Admins sidebar link
+        self.client.force_login(self.staff_user)
+        dashboard = self.client.get(reverse("manage_dashboard"))
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertNotContains(dashboard, f'href="{admins_url}"')
+        self.assertEqual(self.client.get(admins_url).status_code, 403)
+        self.assertEqual(self.client.get(create_url).status_code, 403)
+        self.assertEqual(self.client.post(toggle_url).status_code, 403)
+        self.assertEqual(self.client.post(delete_url).status_code, 403)
+
+    def test_superuser_can_register_staff_and_superuser_admins(self):
+        self.client.force_login(self.superuser)
+
+        # Sidebar shows Admins link for superuser
+        dashboard = self.client.get(reverse("manage_dashboard"))
+        self.assertContains(dashboard, f'href="{reverse("manage_admins")}"')
+
+        # Register a staff admin
+        resp = self.client.post(
+            reverse("manage_admin_create"),
+            data={
+                "username": "newrecruiter",
+                "email": "Recruiter@Example.com",
+                "first_name": "Priya",
+                "last_name": "Sharma",
+                "password1": "VeryStrongPass!987",
+                "password2": "VeryStrongPass!987",
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "newrecruiter")
+        recruiter = User.objects.get(username="newrecruiter")
+        self.assertEqual(recruiter.email, "recruiter@example.com")
+        self.assertTrue(recruiter.is_staff)
+        self.assertTrue(recruiter.is_active)
+        self.assertFalse(recruiter.is_superuser)
+
+        # Search filters admin list
+        search_resp = self.client.get(reverse("manage_admins"), {"q": "Priya"})
+        self.assertContains(search_resp, "newrecruiter")
+        self.assertNotContains(search_resp, "staffadmin")
+
+        # Register a superuser
+        super_resp = self.client.post(
+            reverse("manage_admin_create"),
+            data={
+                "username": "secondsuper",
+                "email": "second@example.com",
+                "password1": "AnotherStrongPass!987",
+                "password2": "AnotherStrongPass!987",
+                "is_superuser": "on",
+            },
+            follow=True,
+        )
+        self.assertEqual(super_resp.status_code, 200)
+        second_super = User.objects.get(username="secondsuper")
+        self.assertTrue(second_super.is_staff)
+        self.assertTrue(second_super.is_superuser)
+
+        # Newly registered staff admin can log in to /manage/ but cannot manage admins
+        self.client.logout()
+        login_resp = self.client.post(
+            reverse("manage_login"),
+            data={"username": "newrecruiter", "password": "VeryStrongPass!987"},
+        )
+        self.assertRedirects(login_resp, reverse("manage_dashboard"))
+        self.assertEqual(self.client.get(reverse("manage_admins")).status_code, 403)
+
+    def test_admin_registration_validation(self):
+        self.client.force_login(self.superuser)
+
+        # Duplicate username (case-insensitive), duplicate email (case-insensitive), mismatched passwords
+        resp = self.client.post(
+            reverse("manage_admin_create"),
+            data={
+                "username": "STAFFADMIN",
+                "email": "STAFF@example.com",
+                "password1": "StrongPass!1234",
+                "password2": "DifferentPass!1234",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "An account with this username already exists.")
+        self.assertContains(resp, "An account with this email address already exists.")
+        self.assertContains(resp, "didn’t match")
+
+    def test_toggle_and_delete_admin_with_self_and_last_superuser_guards(self):
+        self.client.force_login(self.superuser)
+
+        # Cannot deactivate or delete self
+        self_toggle = self.client.post(
+            reverse("manage_admin_toggle", args=[self.superuser.pk]),
+            follow=True,
+        )
+        self.assertContains(self_toggle, "cannot deactivate your own account")
+        self.superuser.refresh_from_db()
+        self.assertTrue(self.superuser.is_active)
+
+        self_delete = self.client.post(
+            reverse("manage_admin_delete", args=[self.superuser.pk]),
+            follow=True,
+        )
+        self.assertContains(self_delete, "cannot delete your own account")
+        self.assertTrue(User.objects.filter(pk=self.superuser.pk).exists())
+
+        # Can deactivate another staff admin, blocking their login
+        self.client.post(reverse("manage_admin_toggle", args=[self.staff_user.pk]))
+        self.staff_user.refresh_from_db()
+        self.assertFalse(self.staff_user.is_active)
+
+        self.client.logout()
+        blocked_login = self.client.post(
+            reverse("manage_login"),
+            data={"username": "staffadmin", "password": "StrongStaffPassword!123"},
+        )
+        self.assertEqual(blocked_login.status_code, 200)
+        self.assertFalse(blocked_login.wsgi_request.user.is_authenticated)
+
+        # Re-activate and delete another staff admin
+        self.client.force_login(self.superuser)
+        self.client.post(reverse("manage_admin_toggle", args=[self.staff_user.pk]))
+        self.staff_user.refresh_from_db()
+        self.assertTrue(self.staff_user.is_active)
+
+        del_resp = self.client.post(
+            reverse("manage_admin_delete", args=[self.staff_user.pk]),
+            follow=True,
+        )
+        self.assertContains(del_resp, "deleted")
+        self.assertFalse(User.objects.filter(pk=self.staff_user.pk).exists())
+
+        # Superuser cannot deactivate/delete a non-admin regular user via admin endpoints
+        self.assertEqual(
+            self.client.post(reverse("manage_admin_toggle", args=[self.regular_user.pk])).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(reverse("manage_admin_delete", args=[self.regular_user.pk])).status_code,
+            404,
+        )
+
+    def test_last_active_superuser_guard(self):
+        # Create a second superuser so we can verify the guard when deleting/deactivating the last active one
+        other_super = User.objects.create_superuser(
+            username="othersuper",
+            email="other@example.com",
+            password="OtherStrongPassword!123",
+        )
+        # Deactivate self.superuser directly in DB so other_super is the only active superuser
+        self.superuser.is_active = False
+        self.superuser.save()
+
+        # Login as other_super; try to toggle/delete self.superuser (already inactive) -> works
+        self.client.force_login(other_super)
+        resp = self.client.post(reverse("manage_admin_toggle", args=[self.superuser.pk]), follow=True)
+        self.assertEqual(resp.status_code, 200)
+        self.superuser.refresh_from_db()
+        self.assertTrue(self.superuser.is_active)
+

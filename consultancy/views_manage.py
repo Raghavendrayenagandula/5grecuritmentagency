@@ -2,7 +2,7 @@ import os
 from functools import wraps
 
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import get_user_model, login, logout
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponseForbidden
@@ -11,8 +11,16 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .forms import JobForm, SiteSettingForm, StaffLoginForm, SuccessStoryForm
+from .forms import (
+    AdminRegistrationForm,
+    JobForm,
+    SiteSettingForm,
+    StaffLoginForm,
+    SuccessStoryForm,
+)
 from .models import Enquiry, Job, JobApplication, Review, SiteSetting, SuccessStory
+
+User = get_user_model()
 
 
 def staff_required(view_func):
@@ -25,6 +33,21 @@ def staff_required(view_func):
             return redirect(f"{login_url}?next={request.get_full_path()}")
         if not request.user.is_staff:
             return HttpResponseForbidden("Staff permission is required to access this area.")
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
+def superuser_required(view_func):
+    """Restrict admin account management views strictly to superusers."""
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            login_url = reverse("manage_login")
+            return redirect(f"{login_url}?next={request.get_full_path()}")
+        if not (request.user.is_staff and request.user.is_superuser):
+            return HttpResponseForbidden("Superuser permission is required to access this area.")
         return view_func(request, *args, **kwargs)
 
     return _wrapped
@@ -378,3 +401,79 @@ def manage_settings(request):
         messages.success(request, "Site settings updated.")
         return redirect("manage_settings")
     return render(request, "consultancy/manage/settings.html", {"form": form})
+
+
+@superuser_required
+def manage_admins(request):
+    qs = User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)).order_by(
+        "-is_superuser", "-is_active", "username"
+    )
+    q = request.GET.get("q", "").strip()
+    if q:
+        qs = qs.filter(
+            Q(username__icontains=q)
+            | Q(email__icontains=q)
+            | Q(first_name__icontains=q)
+            | Q(last_name__icontains=q)
+        )
+    return render(
+        request,
+        "consultancy/manage/admins_list.html",
+        {"admins": qs, "q": q},
+    )
+
+
+@superuser_required
+def manage_admin_create(request):
+    form = AdminRegistrationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        admin_user = form.save()
+        role_label = "Superuser" if admin_user.is_superuser else "Staff admin"
+        messages.success(request, f"{role_label} account '{admin_user.username}' registered.")
+        return redirect("manage_admins")
+    return render(
+        request,
+        "consultancy/manage/admin_form.html",
+        {"form": form},
+    )
+
+
+@superuser_required
+@require_POST
+def manage_admin_toggle(request, pk):
+    admin_user = get_object_or_404(User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)), pk=pk)
+    if admin_user.pk == request.user.pk:
+        messages.error(request, "You cannot deactivate your own account.")
+        return redirect("manage_admins")
+    if (
+        admin_user.is_active
+        and admin_user.is_superuser
+        and User.objects.filter(is_superuser=True, is_active=True).exclude(pk=admin_user.pk).count() == 0
+    ):
+        messages.error(request, "Cannot deactivate the last active superuser account.")
+        return redirect("manage_admins")
+    admin_user.is_active = not admin_user.is_active
+    admin_user.save(update_fields=["is_active"])
+    state_label = "activated" if admin_user.is_active else "deactivated"
+    messages.success(request, f"Admin account '{admin_user.username}' has been {state_label}.")
+    return redirect("manage_admins")
+
+
+@superuser_required
+@require_POST
+def manage_admin_delete(request, pk):
+    admin_user = get_object_or_404(User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)), pk=pk)
+    if admin_user.pk == request.user.pk:
+        messages.error(request, "You cannot delete your own account.")
+        return redirect("manage_admins")
+    if (
+        admin_user.is_superuser
+        and admin_user.is_active
+        and User.objects.filter(is_superuser=True, is_active=True).exclude(pk=admin_user.pk).count() == 0
+    ):
+        messages.error(request, "Cannot delete the last active superuser account.")
+        return redirect("manage_admins")
+    username = admin_user.username
+    admin_user.delete()
+    messages.success(request, f"Admin account '{username}' deleted.")
+    return redirect("manage_admins")

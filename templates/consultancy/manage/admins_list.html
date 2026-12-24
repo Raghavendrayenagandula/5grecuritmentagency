@@ -1,0 +1,98 @@
+{% extends "consultancy/manage/base_manage.html" %}
+
+{% block title %}Admin Accounts — 5G Manage{% endblock %}
+
+{% block content %}
+<div class="manage-topbar">
+  <div>
+    <h1 style="font-size: 1.75rem;">Admin Accounts</h1>
+    <p class="help-text" style="margin: 0.25rem 0 0;">Register new staff or superuser accounts and manage access to the admin portal.</p>
+  </div>
+  <a class="btn btn-primary btn-sm" href="{% url 'manage_admin_create' %}">+ Register Admin</a>
+</div>
+
+<form method="get" class="filter-bar" style="grid-template-columns: 1fr auto;">
+  <div class="form-group">
+    <label for="id_q">Search</label>
+    <input id="id_q" type="text" name="q" value="{{ q }}" placeholder="Username, name, or email">
+  </div>
+  <button class="btn btn-secondary" type="submit">Apply</button>
+</form>
+
+{% if admins %}
+  <div class="table-card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Last Login</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for admin_user in admins %}
+          <tr>
+            <td>
+              <strong>{{ admin_user.username }}</strong>
+              {% if admin_user.pk == request.user.pk %}
+                <span class="badge">You</span>
+              {% endif %}
+            </td>
+            <td>{{ admin_user.get_full_name|default:"—" }}</td>
+            <td>{{ admin_user.email|default:"—" }}</td>
+            <td>
+              {% if admin_user.is_superuser %}
+                <span class="badge badge-success">Superuser</span>
+              {% else %}
+                <span class="badge">Staff Admin</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if admin_user.is_active %}
+                <span class="badge badge-success">Active</span>
+              {% else %}
+                <span class="badge badge-muted">Inactive</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if admin_user.last_login %}
+                {{ admin_user.last_login|date:"M j, Y H:i" }}
+              {% else %}
+                Never
+              {% endif %}
+            </td>
+            <td>
+              {% if admin_user.pk == request.user.pk %}
+                <span class="help-text">Current account</span>
+              {% else %}
+                <div class="inline-actions">
+                  <form method="post" action="{% url 'manage_admin_toggle' admin_user.pk %}">
+                    {% csrf_token %}
+                    <button class="btn btn-secondary btn-sm" type="submit">
+                      {% if admin_user.is_active %}Deactivate{% else %}Activate{% endif %}
+                    </button>
+                  </form>
+                  <form method="post" action="{% url 'manage_admin_delete' admin_user.pk %}" data-confirm="Delete admin account '{{ admin_user.username }}'? This cannot be undone.">
+                    {% csrf_token %}
+                    <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                  </form>
+                </div>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty-state">
+    <h3>No admin accounts matched</h3>
+    <p>Try clearing the search filter or register a new admin account.</p>
+    <a class="btn btn-primary btn-sm" href="{% url 'manage_admin_create' %}">+ Register Admin</a>
+  </div>
+{% endif %}
+{% endblock %}

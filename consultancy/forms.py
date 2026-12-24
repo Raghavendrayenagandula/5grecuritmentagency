@@ -1,7 +1,8 @@
 import os
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.core.exceptions import ValidationError
 
 from .models import Enquiry, Job, JobApplication, Review, SiteSetting, SuccessStory
@@ -126,6 +127,67 @@ class StaffLoginForm(AuthenticationForm):
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"placeholder": "Password"})
     )
+
+
+class AdminRegistrationForm(UserCreationForm):
+    email = forms.EmailField(
+        required=True,
+        widget=forms.EmailInput(attrs={"placeholder": "admin@example.com"}),
+    )
+    first_name = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "First name (optional)"}),
+    )
+    last_name = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "Last name (optional)"}),
+    )
+    is_superuser = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="Grant superuser privileges",
+        help_text="Superusers can register, deactivate, and delete other admin accounts.",
+    )
+
+    class Meta(UserCreationForm.Meta):
+        model = get_user_model()
+        fields = ["username", "first_name", "last_name", "email", "is_superuser"]
+        widgets = {
+            "username": forms.TextInput(attrs={"placeholder": "e.g. priya.hr", "autofocus": True}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["password1"].widget.attrs.setdefault("placeholder", "Enter a strong password")
+        self.fields["password2"].widget.attrs.setdefault("placeholder", "Re-enter the password")
+
+    def clean_username(self):
+        username = self.cleaned_data.get("username", "").strip()
+        User = get_user_model()
+        if username and User.objects.filter(username__iexact=username).exists():
+            raise ValidationError("An account with this username already exists.")
+        return username
+
+    def clean_email(self):
+        email = self.cleaned_data.get("email", "").strip().lower()
+        User = get_user_model()
+        if email and User.objects.filter(email__iexact=email).exists():
+            raise ValidationError("An account with this email address already exists.")
+        return email
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data["email"]
+        user.first_name = self.cleaned_data.get("first_name", "").strip()
+        user.last_name = self.cleaned_data.get("last_name", "").strip()
+        user.is_staff = True
+        user.is_active = True
+        user.is_superuser = bool(self.cleaned_data.get("is_superuser"))
+        if commit:
+            user.save()
+        return user
 
 
 class JobForm(forms.ModelForm):

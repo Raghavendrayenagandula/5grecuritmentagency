@@ -49,4 +49,8 @@ urlpatterns = [
         name="download_enquiry_resume",
     ),
     path("manage/settings/", views_manage.manage_settings, name="manage_settings"),
+    path("manage/admins/", views_manage.manage_admins, name="manage_admins"),
+    path("manage/admins/create/", views_manage.manage_admin_create, name="manage_admin_create"),
+    path("manage/admins/<int:pk>/toggle/", views_manage.manage_admin_toggle, name="manage_admin_toggle"),
+    path("manage/admins/<int:pk>/delete/", views_manage.manage_admin_delete, name="manage_admin_delete"),
 ]

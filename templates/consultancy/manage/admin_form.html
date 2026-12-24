@@ -1,0 +1,71 @@
+{% extends "consultancy/manage/base_manage.html" %}
+
+{% block title %}Register Admin — 5G Manage{% endblock %}
+
+{% block content %}
+<div class="manage-topbar">
+  <div>
+    <h1 style="font-size: 1.75rem;">Register New Admin</h1>
+    <p class="help-text" style="margin: 0.25rem 0 0;">Create a new account with access to the 5G Manage staff portal.</p>
+  </div>
+  <a class="btn btn-secondary btn-sm" href="{% url 'manage_admins' %}">&larr; Back to Admins</a>
+</div>
+
+<div class="card">
+  <form method="post" class="form-grid" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+    {% endif %}
+
+    <div class="form-row-2">
+      {% include "consultancy/partials/form_field.html" with field=form.username %}
+      {% include "consultancy/partials/form_field.html" with field=form.email %}
+    </div>
+
+    <div class="form-row-2">
+      {% include "consultancy/partials/form_field.html" with field=form.first_name %}
+      {% include "consultancy/partials/form_field.html" with field=form.last_name %}
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+        {{ form.password1 }}
+        {% if form.password1.errors %}
+          <ul class="field-errors">
+            {% for error in form.password1.errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% if form.password1.help_text %}
+          <div class="help-text">{{ form.password1.help_text }}</div>
+        {% endif %}
+      </div>
+      {% include "consultancy/partials/form_field.html" with field=form.password2 %}
+    </div>
+
+    <div class="form-group">
+      <label style="display: inline-flex; align-items: center; gap: 0.5rem;">
+        {{ form.is_superuser }}
+        <span>{{ form.is_superuser.label }}</span>
+      </label>
+      {% if form.is_superuser.help_text %}
+        <span class="help-text">{{ form.is_superuser.help_text }}</span>
+      {% endif %}
+      {% if form.is_superuser.errors %}
+        <ul class="field-errors">
+          {% for error in form.is_superuser.errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+
+    <div>
+      <button class="btn btn-primary" type="submit">Register Admin</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
