@@ -5,6 +5,7 @@ import time
 import zipfile
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.signals import request_finished
@@ -625,4 +626,84 @@ class AdminRegistrationTests(ConsultancyBaseTestCase):
         self.assertEqual(resp.status_code, 200)
         self.superuser.refresh_from_db()
         self.assertTrue(self.superuser.is_active)
+
+
+class PasswordResetTests(ConsultancyBaseTestCase):
+    def test_forgot_password_link_and_full_staff_reset_flow(self):
+        login_page = self.client.get(reverse("manage_login"))
+        reset_url = reverse("manage_password_reset")
+        self.assertContains(login_page, "Forgot password?")
+        self.assertContains(login_page, f'href="{reset_url}"')
+
+        # Request reset for active staff user
+        resp = self.client.post(reset_url, data={"email": "STAFF@example.com"}, follow=True)
+        self.assertRedirects(resp, reverse("manage_password_reset_done"))
+        self.assertContains(resp, "Check Your Email")
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        self.assertIn("/manage/password-reset/", body)
+
+        # Extract confirm path from email body
+        reset_link = next(line.strip() for line in body.splitlines() if "/manage/password-reset/" in line)
+        confirm_path = "/" + reset_link.split("://", 1)[1].split("/", 1)[1]
+
+        # Open confirm URL (Django redirects to set-password session URL)
+        confirm_resp = self.client.get(confirm_path, follow=True)
+        self.assertEqual(confirm_resp.status_code, 200)
+        self.assertContains(confirm_resp, "Set New Password")
+
+        # Submit new password
+        set_url = confirm_resp.redirect_chain[-1][0]
+        set_resp = self.client.post(
+            set_url,
+            data={
+                "new_password1": "BrandNewStrongPass!456",
+                "new_password2": "BrandNewStrongPass!456",
+            },
+            follow=True,
+        )
+        self.assertRedirects(set_resp, reverse("manage_password_reset_complete"))
+        self.assertContains(set_resp, "Password Updated")
+
+        # User can now sign in with the new password
+        login_resp = self.client.post(
+            reverse("manage_login"),
+            data={"username": "staffadmin", "password": "BrandNewStrongPass!456"},
+        )
+        self.assertRedirects(login_resp, reverse("manage_dashboard"))
+
+        # Reusing the old link shows invalid/expired state
+        self.client.logout()
+        reused = self.client.get(confirm_path, follow=True)
+        self.assertContains(reused, "Link Expired or Invalid")
+
+    def test_reset_ignores_non_staff_inactive_and_unknown_emails_without_enumeration(self):
+        reset_url = reverse("manage_password_reset")
+        done_url = reverse("manage_password_reset_done")
+
+        # Regular non-staff user
+        r1 = self.client.post(reset_url, data={"email": self.regular_user.email})
+        self.assertRedirects(r1, done_url)
+
+        # Inactive staff user
+        self.staff_user.is_active = False
+        self.staff_user.save()
+        r2 = self.client.post(reset_url, data={"email": self.staff_user.email})
+        self.assertRedirects(r2, done_url)
+
+        # Unknown email
+        r3 = self.client.post(reset_url, data={"email": "nobody@example.com"})
+        self.assertRedirects(r3, done_url)
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_reset_rate_limiting(self):
+        reset_url = reverse("manage_password_reset")
+        for _ in range(5):
+            resp = self.client.post(reset_url, data={"email": "nobody@example.com"})
+            self.assertEqual(resp.status_code, 302)
+        blocked = self.client.post(reset_url, data={"email": "nobody@example.com"})
+        self.assertEqual(blocked.status_code, 200)
+        self.assertContains(blocked, "Too many reset requests")
+
 

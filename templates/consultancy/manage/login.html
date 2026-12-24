@@ -44,7 +44,20 @@
         {% endif %}
 
         {% include "consultancy/partials/form_field.html" with field=form.username %}
-        {% include "consultancy/partials/form_field.html" with field=form.password %}
+        <div class="form-group">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+            <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+            <a href="{% url 'manage_password_reset' %}" style="font-size: 0.85rem;">Forgot password?</a>
+          </div>
+          {{ form.password }}
+          {% if form.password.errors %}
+            <ul class="field-errors">
+              {% for error in form.password.errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </div>
 
         <button class="btn btn-primary" type="submit">Sign In</button>
       </form>

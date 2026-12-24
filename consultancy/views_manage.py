@@ -3,11 +3,12 @@ from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout
+from django.contrib.auth.views import PasswordResetView
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -16,9 +17,11 @@ from .forms import (
     JobForm,
     SiteSettingForm,
     StaffLoginForm,
+    StaffPasswordResetForm,
     SuccessStoryForm,
 )
 from .models import Enquiry, Job, JobApplication, Review, SiteSetting, SuccessStory
+from .spam import is_rate_limited
 
 User = get_user_model()
 
@@ -86,6 +89,23 @@ def manage_logout(request):
     logout(request)
     messages.info(request, "You have signed out of the staff panel.")
     return redirect("manage_login")
+
+
+class StaffPasswordResetView(PasswordResetView):
+    """Rate-limited staff password reset request view."""
+
+    form_class = StaffPasswordResetForm
+    template_name = "consultancy/manage/password_reset_form.html"
+    email_template_name = "consultancy/manage/password_reset_email.txt"
+    subject_template_name = "consultancy/manage/password_reset_subject.txt"
+    success_url = reverse_lazy("manage_password_reset_done")
+
+    def post(self, request, *args, **kwargs):
+        if is_rate_limited(request, scope="password_reset", limit=5, window_seconds=300):
+            messages.error(request, "Too many reset requests. Please wait a few minutes and try again.")
+            form = self.get_form()
+            return self.render_to_response(self.get_context_data(form=form))
+        return super().post(request, *args, **kwargs)
 
 
 @staff_required

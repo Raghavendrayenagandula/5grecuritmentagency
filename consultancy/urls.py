@@ -1,6 +1,8 @@
-from django.urls import path
+from django.contrib.auth import views as auth_views
+from django.urls import path, reverse_lazy
 
 from . import views_manage, views_public
+from .forms import StaffSetPasswordForm
 
 urlpatterns = [
     # Public routes
@@ -12,6 +14,34 @@ urlpatterns = [
     # Custom staff admin panel (/manage/)
     path("manage/login/", views_manage.manage_login, name="manage_login"),
     path("manage/logout/", views_manage.manage_logout, name="manage_logout"),
+    path(
+        "manage/password-reset/",
+        views_manage.StaffPasswordResetView.as_view(),
+        name="manage_password_reset",
+    ),
+    path(
+        "manage/password-reset/done/",
+        auth_views.PasswordResetDoneView.as_view(
+            template_name="consultancy/manage/password_reset_done.html"
+        ),
+        name="manage_password_reset_done",
+    ),
+    path(
+        "manage/password-reset/<uidb64>/<token>/",
+        auth_views.PasswordResetConfirmView.as_view(
+            template_name="consultancy/manage/password_reset_confirm.html",
+            form_class=StaffSetPasswordForm,
+            success_url=reverse_lazy("manage_password_reset_complete"),
+        ),
+        name="manage_password_reset_confirm",
+    ),
+    path(
+        "manage/password-reset/complete/",
+        auth_views.PasswordResetCompleteView.as_view(
+            template_name="consultancy/manage/password_reset_complete.html"
+        ),
+        name="manage_password_reset_complete",
+    ),
     path("manage/", views_manage.dashboard, name="manage_dashboard"),
     path("manage/jobs/", views_manage.manage_jobs, name="manage_jobs"),
     path("manage/jobs/create/", views_manage.manage_job_create, name="manage_job_create"),

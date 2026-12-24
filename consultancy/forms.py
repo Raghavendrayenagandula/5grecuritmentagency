@@ -2,8 +2,14 @@ import os
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordResetForm,
+    SetPasswordForm,
+    UserCreationForm,
+)
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 from .models import Enquiry, Job, JobApplication, Review, SiteSetting, SuccessStory
 from .spam import generate_form_token, verify_form_token
@@ -127,6 +133,38 @@ class StaffLoginForm(AuthenticationForm):
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"placeholder": "Password"})
     )
+
+
+class StaffPasswordResetForm(PasswordResetForm):
+    email = forms.EmailField(
+        label="Email address",
+        max_length=254,
+        widget=forms.EmailInput(
+            attrs={"placeholder": "staff@example.com", "autocomplete": "email", "autofocus": True}
+        ),
+    )
+
+    def get_users(self, email):
+        """Only allow password reset emails for active staff or superuser accounts."""
+        User = get_user_model()
+        email_field_name = User.get_email_field_name()
+        active_staff = User._default_manager.filter(
+            Q(is_staff=True) | Q(is_superuser=True),
+            is_active=True,
+            **{f"{email_field_name}__iexact": email},
+        )
+        return (
+            user
+            for user in active_staff
+            if user.has_usable_password()
+        )
+
+
+class StaffSetPasswordForm(SetPasswordForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].widget.attrs.setdefault("placeholder", "Enter a strong new password")
+        self.fields["new_password2"].widget.attrs.setdefault("placeholder", "Re-enter the new password")
 
 
 class AdminRegistrationForm(UserCreationForm):
